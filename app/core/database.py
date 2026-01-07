@@ -13,7 +13,7 @@ from app.core.config import settings
 # Create Async Engine
 engine = create_async_engine(
     str(settings.SQLALCHEMY_DATABASE_URI),
-    echo=True,  # Set to False in production
+    echo=settings.DEBUG,
     future=True,
     pool_pre_ping=True,
 )
