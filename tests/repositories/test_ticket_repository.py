@@ -1,0 +1,83 @@
+import asyncio
+import uuid
+
+import pytest
+from sqlalchemy.exc import DBAPIError, OperationalError
+
+from app.models.ticket import TicketStatus
+from app.repositories.ticket_repository import TicketRepository
+
+
+@pytest.mark.asyncio
+async def test_create_and_get_ticket(db_session):
+    repo = TicketRepository(db_session)
+
+    # Create
+    ticket = await repo.create(event_id=1, seat_number="A1")
+    assert ticket.id is not None
+    assert ticket.seat_number == "A1"
+    assert ticket.status == TicketStatus.AVAILABLE
+
+    # Get
+    fetched = await repo.get_by_id(ticket.id)
+    assert fetched is not None
+    assert fetched.id == ticket.id
+    assert fetched.seat_number == "A1"
+
+
+@pytest.mark.asyncio
+async def test_lock_seat_success(db_session):
+    repo = TicketRepository(db_session)
+    ticket = await repo.create(event_id=1, seat_number="B1")
+
+    lock_id = uuid.uuid4()
+    locked_ticket = await repo.lock_seat(ticket.id, lock_id)
+
+    assert locked_ticket is not None
+    assert locked_ticket.lock_id == lock_id
+    assert locked_ticket.status == TicketStatus.RESERVED
+
+
+@pytest.mark.asyncio
+async def test_lock_seat_concurrency(session_factory):
+    # Setup: Create a ticket first using a separate session
+    ticket_id = None
+    async with session_factory() as session:
+        repo = TicketRepository(session)
+        ticket = await repo.create(event_id=2, seat_number="C1")
+        ticket_id = ticket.id
+        await session.commit()
+
+    lock_id_1 = uuid.uuid4()
+    lock_id_2 = uuid.uuid4()
+
+    async def acquire_lock_1():
+        async with session_factory() as session:
+            repo = TicketRepository(session)
+            await repo.lock_seat(ticket_id, lock_id_1)
+            # Hold lock for 1 second
+            await asyncio.sleep(1.0)
+            await session.commit()
+
+    async def acquire_lock_2():
+        # Wait for T1 to grab lock
+        await asyncio.sleep(0.2)
+        async with session_factory() as session:
+            repo = TicketRepository(session)
+            try:
+                await repo.lock_seat(ticket_id, lock_id_2)
+                return None
+            except (OperationalError, DBAPIError) as e:
+                # We expect a DB error due to locking
+                return e
+            except Exception as e:
+                return e
+
+    # Run both tasks concurrently
+    results = await asyncio.gather(acquire_lock_1(), acquire_lock_2())
+    exception_raised = results[1]
+
+    # We expect an exception from Task 2
+    assert exception_raised is not None
+    # Verify it's related to locking
+    assert isinstance(exception_raised, (OperationalError, DBAPIError))
