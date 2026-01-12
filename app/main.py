@@ -12,8 +12,3 @@ app = FastAPI(
 @app.get("/health")
 async def health_check():
     return {"status": "ok", "version": "0.1.0"}
-
-
-# Import and include routers here later
-# from app.api.v1.api import api_router
-# app.include_router(api_router, prefix=settings.API_V1_STR)
