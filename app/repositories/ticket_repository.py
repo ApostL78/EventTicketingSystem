@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import select
@@ -25,18 +26,31 @@ class TicketRepository:
         result = await self.session.execute(select(Ticket).where(Ticket.id == ticket_id))
         return result.scalar_one_or_none()
 
-    async def lock_seat(self, ticket_id: int, lock_id: UUID) -> Ticket | None:
+    async def lock_seat(
+        self, ticket_id: int, lock_id: UUID, expires_at: datetime, idempotency_key: str
+    ) -> Ticket | None:
         """
         Locks a seat for booking.
         Uses SELECT ... FOR UPDATE NOWAIT to ensure exclusive access.
-        Only locks if status is AVAILABLE.
+        Only locks if status is AVAILABLE or if idempotency_key matches.
         """
+        # First check if already locked with this idempotency key
+        existing_query = select(Ticket).where(
+            Ticket.id == ticket_id, Ticket.idempotency_key == idempotency_key
+        )
+        existing_result = await self.session.execute(existing_query)
+        existing_ticket = existing_result.scalar_one_or_none()
+        if existing_ticket:
+            return existing_ticket
+
         query = select(Ticket).where(Ticket.id == ticket_id).with_for_update(nowait=True)
         result = await self.session.execute(query)
         ticket = result.scalar_one_or_none()
 
         if ticket and ticket.status == TicketStatus.AVAILABLE:
             ticket.lock_id = lock_id
+            ticket.lock_expires_at = expires_at
+            ticket.idempotency_key = idempotency_key
             ticket.status = TicketStatus.RESERVED
             self.session.add(ticket)
             await self.session.flush()

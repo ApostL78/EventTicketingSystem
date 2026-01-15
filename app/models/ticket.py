@@ -21,6 +21,8 @@ class Ticket(Base):
     seat_number = Column(String, nullable=False)
     status = Column(Enum(TicketStatus), default=TicketStatus.AVAILABLE, nullable=False)
     lock_id = Column(UUID(as_uuid=True), nullable=True)
+    lock_expires_at = Column(DateTime(timezone=True), nullable=True)
+    idempotency_key = Column(String, nullable=True, index=True)
     created_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
