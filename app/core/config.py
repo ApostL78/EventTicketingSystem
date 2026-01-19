@@ -36,6 +36,25 @@ class Settings(BaseSettings):
     RABBITMQ_PORT: int = 5672
     RABBITMQ_USER: str
     RABBITMQ_PASSWORD: str
+    RABBITMQ_URL: str | None = None
+
+    @field_validator("RABBITMQ_URL", mode="before")
+    @classmethod
+    def assemble_rabbitmq_connection(cls, v: str | None, info: ValidationInfo) -> Any:
+        if isinstance(v, str):
+            return v
+
+        host = info.data.get("RABBITMQ_HOST")
+        port = info.data.get("RABBITMQ_PORT")
+        user = info.data.get("RABBITMQ_USER")
+        password = info.data.get("RABBITMQ_PASSWORD")
+
+        if host and port and user and password:
+            return f"amqp://{user}:{password}@{host}:{port}/"
+
+        return None
+
+    RESERVATION_EXPIRY_MINUTES: int = 15
 
     # SECURITY
     SECRET_KEY: str
