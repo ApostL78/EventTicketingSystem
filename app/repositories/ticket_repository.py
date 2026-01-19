@@ -58,3 +58,28 @@ class TicketRepository:
             return ticket
 
         return None
+
+    async def release_seat(self, ticket_id: int, lock_id: UUID) -> Ticket | None:
+        """
+        Releases a reserved seat if the lock_id matches.
+        Sets status to AVAILABLE and clears lock fields.
+        """
+        query = select(Ticket).where(Ticket.id == ticket_id).with_for_update(nowait=True)
+        result = await self.session.execute(query)
+        ticket = result.scalar_one_or_none()
+
+        if (
+            ticket
+            and ticket.status == TicketStatus.RESERVED
+            and ticket.lock_id == lock_id
+        ):
+            ticket.status = TicketStatus.AVAILABLE
+            ticket.lock_id = None
+            ticket.lock_expires_at = None
+            ticket.idempotency_key = None
+            self.session.add(ticket)
+            await self.session.flush()
+            await self.session.refresh(ticket)
+            return ticket
+
+        return None
