@@ -6,6 +6,17 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "EventTicketingSystem"
+    VERSION: str = "1.0.0"
+    PROJECT_DESCRIPTION: str = """
+    EventTicketingSystem API
+
+    Core inventory and reservation engine for high-demand events.
+
+    ## Features
+    - **Inventory Management**: Track seat availability in real-time.
+    - **Reservations**: Atomic reservation with expiration.
+    - **Idempotency**: Safe retries for booking operations.
+    """
     API_V1_STR: str = "/api/v1"
 
     # DATABASE
