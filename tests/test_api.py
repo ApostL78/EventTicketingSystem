@@ -6,4 +6,4 @@ from httpx import AsyncClient
 async def test_health_check(async_client: AsyncClient):
     response = await async_client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": "0.1.0"}
+    assert response.json() == {"status": "ok", "version": "1.0.0"}
