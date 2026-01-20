@@ -26,6 +26,15 @@ class TicketRepository:
         result = await self.session.execute(select(Ticket).where(Ticket.id == ticket_id))
         return result.scalar_one_or_none()
 
+    async def get_by_lock_id(
+        self, lock_id: UUID | str, with_lock: bool = False
+    ) -> Ticket | None:
+        query = select(Ticket).where(Ticket.lock_id == lock_id)
+        if with_lock:
+            query = query.with_for_update()
+        result = await self.session.execute(query)
+        return result.scalar_one_or_none()
+
     async def lock_seat(
         self, ticket_id: int, lock_id: UUID, expires_at: datetime, idempotency_key: str
     ) -> Ticket | None:
