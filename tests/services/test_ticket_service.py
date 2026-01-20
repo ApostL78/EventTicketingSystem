@@ -18,7 +18,12 @@ async def test_reserve_seat_success():
     mock_repo = AsyncMock()
     # Ticket.id represents the ticket_id from request
     mock_ticket = Ticket(id=100, status=TicketStatus.RESERVED, lock_id=uuid4())
-    mock_repo.lock_seat.return_value = mock_ticket
+
+    async def lock_seat_side_effect(ticket_id, lock_id, expires_at, idempotency_key):
+        mock_ticket.lock_id = lock_id
+        return mock_ticket
+
+    mock_repo.lock_seat.side_effect = lock_seat_side_effect
 
     # Mock DB not needed in call if repo has it
     service = TicketService(mock_repo)
