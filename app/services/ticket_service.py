@@ -12,6 +12,7 @@ from app.core.messaging import (
     publish_delayed_message,
 )
 from app.models.ticket import Ticket, TicketStatus
+from app.schemas.ticket_schema import BookingResponse
 
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,38 @@ class ReleaseResult(str, Enum):
 class TicketService:
     def __init__(self, ticket_repository):
         self.ticket_repository = ticket_repository
+
+    async def confirm_booking(self, lock_id: str, payment_token: str) -> BookingResponse:
+        if not payment_token:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid payment token"
+            )
+
+        try:
+            lock_uuid = UUID(lock_id)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid lock_id format"
+            )
+
+        ticket = await self.ticket_repository.get_by_lock_id(lock_uuid, with_lock=True)
+
+        if not ticket:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Reservation not found or expired",
+            )
+
+        if ticket.status != TicketStatus.RESERVED:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ticket is not in RESERVED state",
+            )
+
+        ticket.status = TicketStatus.SOLD
+        await self.ticket_repository.session.commit()
+
+        return BookingResponse.model_validate(ticket)
 
     async def reserve_seat(self, ticket_id: int, idempotency_key: str) -> Ticket:
         # Generate a unique lock ID

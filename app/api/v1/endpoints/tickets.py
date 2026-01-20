@@ -1,7 +1,11 @@
+from typing import Any
+
 from fastapi import APIRouter, Depends, Header
 
 from app.api.deps import get_ticket_service
 from app.schemas.ticket_schema import (
+    BookingConfirmation,
+    BookingResponse,
     ErrorResponse,
     TicketReserveRequest,
     TicketResponse,
@@ -10,6 +14,26 @@ from app.services.ticket_service import TicketService
 
 
 router = APIRouter()
+
+
+@router.post(
+    "/confirm",
+    response_model=BookingResponse,
+    summary="Confirm a reservation",
+    description="Confirm a reserved seat using lock_id and payment token.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid payment token"},
+        404: {"model": ErrorResponse, "description": "Reservation not found or expired"},
+        409: {"model": ErrorResponse, "description": "Ticket not in RESERVED state"},
+    },
+)
+async def confirm_booking(
+    confirmation: BookingConfirmation,
+    service: TicketService = Depends(get_ticket_service),
+) -> Any:
+    return await service.confirm_booking(
+        lock_id=confirmation.lock_id, payment_token=confirmation.payment_token
+    )
 
 
 @router.post(
