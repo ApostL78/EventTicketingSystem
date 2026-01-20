@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from sqlalchemy.exc import DBAPIError, OperationalError
@@ -31,7 +32,10 @@ async def test_lock_seat_success(db_session):
     ticket = await repo.create(event_id=1, seat_number="B1")
 
     lock_id = uuid.uuid4()
-    locked_ticket = await repo.lock_seat(ticket.id, lock_id)
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    idempotency_key = f"idemp-{uuid.uuid4()}"
+
+    locked_ticket = await repo.lock_seat(ticket.id, lock_id, expires_at, idempotency_key)
 
     assert locked_ticket is not None
     assert locked_ticket.lock_id == lock_id
@@ -50,11 +54,14 @@ async def test_lock_seat_concurrency(session_factory):
 
     lock_id_1 = uuid.uuid4()
     lock_id_2 = uuid.uuid4()
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    idemp_key_1 = "key-1"
+    idemp_key_2 = "key-2"
 
     async def acquire_lock_1():
         async with session_factory() as session:
             repo = TicketRepository(session)
-            await repo.lock_seat(ticket_id, lock_id_1)
+            await repo.lock_seat(ticket_id, lock_id_1, expires_at, idemp_key_1)
             # Hold lock for 1 second
             await asyncio.sleep(1.0)
             await session.commit()
@@ -65,7 +72,7 @@ async def test_lock_seat_concurrency(session_factory):
         async with session_factory() as session:
             repo = TicketRepository(session)
             try:
-                await repo.lock_seat(ticket_id, lock_id_2)
+                await repo.lock_seat(ticket_id, lock_id_2, expires_at, idemp_key_2)
                 return None
             except (OperationalError, DBAPIError) as e:
                 # We expect a DB error due to locking
