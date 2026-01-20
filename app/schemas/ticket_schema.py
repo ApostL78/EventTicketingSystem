@@ -1,17 +1,42 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TicketReserveRequest(BaseModel):
-    ticket_id: int
+    ticket_id: int = Field(
+        ..., description="Unique identifier of the ticket to reserve", examples=[123]
+    )
 
 
 class TicketResponse(BaseModel):
-    id: int
-    ticket_id: int
-    status: str
-    lock_expires_at: Optional[datetime] = None
+    id: int = Field(
+        ..., description="Internal database ID of the reservation", examples=[1]
+    )
+    ticket_id: int = Field(..., description="ID of the reserved ticket", examples=[101])
+    status: str = Field(
+        ...,
+        description="Current status of the reservation (e.g., RESERVED, SOLD)",
+        examples=["RESERVED"],
+    )
+    lock_expires_at: Optional[datetime] = Field(
+        None,
+        description="Timestamp when the reservation lock expires",
+        examples=["2026-01-18T12:30:00Z"],
+    )
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class ErrorResponse(BaseModel):
+    detail: str = Field(
+        ...,
+        description="Detailed error message",
+        examples=["Ticket 123 is already reserved"],
+    )
+    error_code: str = Field(
+        ...,
+        description="Machine-readable error code",
+        examples=["TICKET_ALREADY_RESERVED"],
+    )
