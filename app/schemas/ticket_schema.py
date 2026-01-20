@@ -29,6 +29,19 @@ class TicketResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class BookingConfirmation(BaseModel):
+    lock_id: str = Field(..., description="The lock ID received during reservation")
+    payment_token: str = Field(..., description="Payment token (mock)")
+
+
+class BookingResponse(BaseModel):
+    id: int = Field(..., description="Ticket ID")
+    status: str = Field(..., description="Ticket status")
+    seat_number: str = Field(..., description="Seat number")
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class ErrorResponse(BaseModel):
     detail: str = Field(
         ...,
