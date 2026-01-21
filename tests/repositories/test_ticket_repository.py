@@ -88,3 +88,24 @@ async def test_lock_seat_concurrency(session_factory):
     assert exception_raised is not None
     # Verify it's related to locking
     assert isinstance(exception_raised, (OperationalError, DBAPIError))
+
+
+@pytest.mark.asyncio
+async def test_get_by_lock_id(db_session):
+    repo = TicketRepository(db_session)
+    ticket = await repo.create(event_id=1, seat_number="D1")
+
+    # Lock the ticket
+    lock_id = uuid.uuid4()
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
+    await repo.lock_seat(ticket.id, lock_id, expires_at, "idemp-test")
+
+    # Fetch by lock_id
+    fetched = await repo.get_by_lock_id(lock_id)
+    assert fetched is not None
+    assert fetched.id == ticket.id
+    assert fetched.lock_id == lock_id
+
+    # Fetch by invalid lock_id
+    invalid = await repo.get_by_lock_id(uuid.uuid4())
+    assert invalid is None
