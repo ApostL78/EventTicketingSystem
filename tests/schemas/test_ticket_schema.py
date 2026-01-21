@@ -4,9 +4,13 @@ import pytest
 from pydantic import ValidationError
 
 
-# Expecting import error initially
 try:
-    from app.schemas.ticket_schema import TicketReserveRequest, TicketResponse
+    from app.schemas.ticket_schema import BookingConfirmation  # New
+    from app.schemas.ticket_schema import BookingResponse  # New
+    from app.schemas.ticket_schema import (
+        TicketReserveRequest,
+        TicketResponse,
+    )
 except ImportError:
     pass
 
@@ -30,3 +34,23 @@ def test_ticket_response_schema():
     assert resp.ticket_id == 100
     assert resp.status == "RESERVED"
     assert resp.lock_expires_at == now
+
+
+def test_booking_confirmation_schema():
+    """Test BookingConfirmation schema"""
+    # Valid
+    req = BookingConfirmation(lock_id="lock123", payment_token="pay_abc")
+    assert req.lock_id == "lock123"
+    assert req.payment_token == "pay_abc"
+
+    # Missing fields
+    with pytest.raises(ValidationError):
+        BookingConfirmation(lock_id="lock123")
+
+
+def test_booking_response_schema():
+    """Test BookingResponse schema"""
+    resp = BookingResponse(id=1, status="SOLD", seat_number="A1")
+    assert resp.id == 1
+    assert resp.status == "SOLD"
+    assert resp.seat_number == "A1"
