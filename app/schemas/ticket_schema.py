@@ -10,6 +10,14 @@ class TicketReserveRequest(BaseModel):
     )
 
 
+class TicketCancelRequest(BaseModel):
+    lock_id: str = Field(
+        ...,
+        description="The lock ID of the reservation to cancel",
+        examples=["550e8400-e29b-41d4-a716-446655440000"],
+    )
+
+
 class TicketResponse(BaseModel):
     id: int = Field(
         ..., description="Internal database ID of the reservation", examples=[1]

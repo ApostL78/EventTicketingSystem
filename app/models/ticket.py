@@ -26,3 +26,7 @@ class Ticket(Base):
     created_at = Column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+    @property
+    def ticket_id(self):
+        return self.id
