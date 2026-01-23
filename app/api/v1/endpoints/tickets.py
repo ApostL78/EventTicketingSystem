@@ -7,6 +7,7 @@ from app.schemas.ticket_schema import (
     BookingConfirmation,
     BookingResponse,
     ErrorResponse,
+    TicketCancelRequest,
     TicketReserveRequest,
     TicketResponse,
 )
@@ -14,6 +15,24 @@ from app.services.ticket_service import TicketService
 
 
 router = APIRouter()
+
+
+@router.post(
+    "/cancel",
+    response_model=TicketResponse,
+    summary="Cancel a reservation",
+    description="Manually cancel a reservation using its lock ID.",
+    responses={
+        400: {"model": ErrorResponse, "description": "Invalid lock ID"},
+        404: {"model": ErrorResponse, "description": "Reservation not found"},
+        409: {"model": ErrorResponse, "description": "Ticket not in RESERVED state"},
+    },
+)
+async def cancel_reservation(
+    request: TicketCancelRequest,
+    service: TicketService = Depends(get_ticket_service),
+) -> Any:
+    return await service.cancel_reservation(lock_id=request.lock_id)
 
 
 @router.post(
