@@ -46,6 +46,10 @@ class TicketService:
                 detail="Reservation not found or expired",
             )
 
+        # Idempotency check: If already available with same lock_id, return success
+        if ticket.status == TicketStatus.AVAILABLE:
+            return TicketResponse.model_validate(ticket)
+
         if ticket.status != TicketStatus.RESERVED:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -80,6 +84,10 @@ class TicketService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Reservation not found or expired",
             )
+
+        # Idempotency check: If already sold with the same lock_id, return success
+        if ticket.status == TicketStatus.SOLD:
+            return BookingResponse.model_validate(ticket)
 
         if ticket.status != TicketStatus.RESERVED:
             raise HTTPException(

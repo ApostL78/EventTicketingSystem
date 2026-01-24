@@ -21,10 +21,16 @@ router = APIRouter()
     "/cancel",
     response_model=TicketResponse,
     summary="Cancel a reservation",
-    description="Manually cancel a reservation using its lock ID.",
+    description=(
+        "Manually cancel a reservation using its lock ID. "
+        "Returns 404 if already cancelled (idempotent result)."
+    ),
     responses={
         400: {"model": ErrorResponse, "description": "Invalid lock ID"},
-        404: {"model": ErrorResponse, "description": "Reservation not found"},
+        404: {
+            "model": ErrorResponse,
+            "description": "Reservation not found or already cancelled",
+        },
         409: {"model": ErrorResponse, "description": "Ticket not in RESERVED state"},
     },
 )
@@ -39,11 +45,17 @@ async def cancel_reservation(
     "/confirm",
     response_model=BookingResponse,
     summary="Confirm a reservation",
-    description="Confirm a reserved seat using lock_id and payment token.",
+    description=(
+        "Confirm a reserved seat using lock_id and payment token. "
+        "Idempotent: Returns 200 if already sold with matching lock."
+    ),
     responses={
         400: {"model": ErrorResponse, "description": "Invalid payment token"},
         404: {"model": ErrorResponse, "description": "Reservation not found or expired"},
-        409: {"model": ErrorResponse, "description": "Ticket not in RESERVED state"},
+        409: {
+            "model": ErrorResponse,
+            "description": "Ticket not in RESERVED state (and lock mismatch)",
+        },
     },
 )
 async def confirm_booking(
