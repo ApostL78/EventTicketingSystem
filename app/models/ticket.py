@@ -1,7 +1,16 @@
 import enum
 
-from sqlalchemy import Column, DateTime, Enum, Integer, String
+from sqlalchemy import (
+    Column,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
 from app.core.database import Base
@@ -15,9 +24,13 @@ class TicketStatus(str, enum.Enum):
 
 class Ticket(Base):
     __tablename__ = "tickets"
+    __table_args__ = (
+        UniqueConstraint("event_id", "seat_number", name="uq_ticket_event_seat"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    event_id = Column(Integer, nullable=False, index=True)
+    event_id = Column(Integer, ForeignKey("events.id"), nullable=False, index=True)
+    event = relationship("Event", back_populates="tickets")
     seat_number = Column(String, nullable=False)
     status = Column(Enum(TicketStatus), default=TicketStatus.AVAILABLE, nullable=False)
     lock_id = Column(UUID(as_uuid=True), nullable=True)
@@ -28,5 +41,5 @@ class Ticket(Base):
     )
 
     @property
-    def ticket_id(self):
+    def ticket_id(self) -> int:
         return self.id

@@ -22,6 +22,18 @@ class TicketRepository:
         await self.session.refresh(ticket)
         return ticket
 
+    async def bulk_create(self, event_id: int, seat_numbers: list[str]) -> None:
+        tickets = [
+            Ticket(
+                event_id=event_id,
+                seat_number=seat,
+                status=TicketStatus.AVAILABLE,
+            )
+            for seat in seat_numbers
+        ]
+        self.session.add_all(tickets)
+        await self.session.flush()
+
     async def get_by_id(self, ticket_id: int) -> Ticket | None:
         result = await self.session.execute(select(Ticket).where(Ticket.id == ticket_id))
         return result.scalar_one_or_none()
@@ -43,7 +55,6 @@ class TicketRepository:
         Uses SELECT ... FOR UPDATE NOWAIT to ensure exclusive access.
         Only locks if status is AVAILABLE or if idempotency_key matches.
         """
-        # First check if already locked with this idempotency key
         existing_query = select(Ticket).where(
             Ticket.id == ticket_id, Ticket.idempotency_key == idempotency_key
         )
