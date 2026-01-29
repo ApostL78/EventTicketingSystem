@@ -9,7 +9,8 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # Import app config and Base models
 from app.core.config import settings
 from app.core.database import Base
-from app.models.ticket import Ticket  # noqa: F401 
+from app.models.event import Event  # noqa: F401
+from app.models.ticket import Ticket  # noqa: F401
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
