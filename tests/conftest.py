@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from datetime import datetime, timezone
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -13,6 +14,7 @@ from app.core.database import Base
 from app.main import app
 
 # Import models to register them with Base
+from app.models.event import Event  # noqa
 from app.models.ticket import Ticket  # noqa
 
 
@@ -49,9 +51,7 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
 
 @pytest_asyncio.fixture(scope="function")
 async def session_factory():
-    """Returns a factory that creates sessions bound to a new engine per test."""
-    # Note: For concurrency tests, we need an engine that supports multiple connections.
-    # We'll create a new engine here as well.
+    """Returns a session factory for concurrency tests requiring multiple connections."""
     engine = create_async_engine(
         str(settings.SQLALCHEMY_DATABASE_URI),
         echo=False,
@@ -84,3 +84,17 @@ async def async_client() -> AsyncGenerator[AsyncClient, None]:
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
         yield client
+
+
+@pytest_asyncio.fixture(scope="function")
+async def default_event(db_session: AsyncSession) -> Event:
+    """Creates a default event for tests that need a valid event_id for tickets."""
+    event = Event(
+        name="Test Event",
+        date=datetime(2026, 6, 15, 20, 0, tzinfo=timezone.utc),
+        venue="Test Venue",
+    )
+    db_session.add(event)
+    await db_session.flush()
+    await db_session.refresh(event)
+    return event
