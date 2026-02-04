@@ -7,10 +7,13 @@ from httpx import AsyncClient
 from app.api.deps import get_event_service
 from app.core.exceptions import EventNotFoundError
 from app.main import app
+from app.models.ticket import TicketStatus
 from app.schemas.event_schema import (
     EventDetailResponse,
     EventListResponse,
     EventResponse,
+    EventStatsResponse,
+    SeatDetail,
     SeatStatusCount,
 )
 
@@ -194,3 +197,88 @@ async def test_list_events_pagination(async_client: AsyncClient):
         assert len(data["items"]) == 1
     finally:
         app.dependency_overrides = {}
+
+
+@pytest.mark.asyncio
+async def test_get_event_stats_success(async_client: AsyncClient):
+    mock_service = AsyncMock()
+    mock_service.get_event_stats.return_value = EventStatsResponse(
+        event_id=1,
+        event_name="Concert",
+        total_seats=4,
+        seat_counts=SeatStatusCount(available=2, reserved=1, sold=1),
+        seats=[
+            SeatDetail(seat_number="A1", status="AVAILABLE"),
+            SeatDetail(seat_number="A2", status="AVAILABLE"),
+            SeatDetail(seat_number="A3", status="RESERVED", lock_id="abc-123"),
+            SeatDetail(seat_number="A4", status="SOLD"),
+        ],
+    )
+
+    app.dependency_overrides[get_event_service] = lambda: mock_service
+
+    try:
+        response = await async_client.get("/api/v1/admin/events/1/stats")
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data["event_id"] == 1
+        assert data["event_name"] == "Concert"
+        assert data["total_seats"] == 4
+        assert data["seat_counts"]["available"] == 2
+        assert data["seat_counts"]["reserved"] == 1
+        assert data["seat_counts"]["sold"] == 1
+        assert len(data["seats"]) == 4
+    finally:
+        app.dependency_overrides = {}
+
+
+@pytest.mark.asyncio
+async def test_get_event_stats_not_found(async_client: AsyncClient):
+    mock_service = AsyncMock()
+    mock_service.get_event_stats.side_effect = EventNotFoundError(999)
+
+    app.dependency_overrides[get_event_service] = lambda: mock_service
+
+    try:
+        response = await async_client.get("/api/v1/admin/events/999/stats")
+        assert response.status_code == 404
+        data = response.json()
+        assert data["error_code"] == "EVENT_NOT_FOUND"
+    finally:
+        app.dependency_overrides = {}
+
+
+@pytest.mark.asyncio
+async def test_get_event_stats_with_status_filter(async_client: AsyncClient):
+    mock_service = AsyncMock()
+    mock_service.get_event_stats.return_value = EventStatsResponse(
+        event_id=1,
+        event_name="Concert",
+        total_seats=4,
+        seat_counts=SeatStatusCount(available=2, reserved=1, sold=1),
+        seats=[
+            SeatDetail(seat_number="A3", status="RESERVED"),
+        ],
+    )
+
+    app.dependency_overrides[get_event_service] = lambda: mock_service
+
+    try:
+        response = await async_client.get("/api/v1/admin/events/1/stats?status=RESERVED")
+
+        assert response.status_code == 200
+        data = response.json()
+        assert len(data["seats"]) == 1
+        assert data["seats"][0]["status"] == "RESERVED"
+        mock_service.get_event_stats.assert_called_once_with(
+            1, status_filter=TicketStatus.RESERVED
+        )
+    finally:
+        app.dependency_overrides = {}
+
+
+@pytest.mark.asyncio
+async def test_get_event_stats_invalid_status(async_client: AsyncClient):
+    response = await async_client.get("/api/v1/admin/events/1/stats?status=INVALID")
+    assert response.status_code == 422
