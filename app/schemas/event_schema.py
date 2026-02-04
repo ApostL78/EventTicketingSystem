@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -47,6 +48,27 @@ class EventDetailResponse(BaseModel):
     created_at: datetime = Field(..., description="Creation timestamp")
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SeatDetail(BaseModel):
+    seat_number: str = Field(..., description="Seat identifier")
+    status: Literal["AVAILABLE", "RESERVED", "SOLD"] = Field(
+        ..., description="Current seat status"
+    )
+    lock_id: str | None = Field(None, description="Lock ID for reserved seats")
+    lock_expires_at: datetime | None = Field(
+        None, description="Lock expiration timestamp"
+    )
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class EventStatsResponse(BaseModel):
+    event_id: int = Field(..., description="Event ID")
+    event_name: str = Field(..., description="Event name")
+    total_seats: int = Field(..., description="Total number of seats")
+    seat_counts: SeatStatusCount = Field(..., description="Seat counts by status")
+    seats: list[SeatDetail] = Field(..., description="List of seats with details")
 
 
 class EventListResponse(BaseModel):

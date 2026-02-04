@@ -51,6 +51,16 @@ class EventRepository:
         result = await self.session.execute(select(func.count(Event.id)))
         return result.scalar_one()
 
+    async def get_tickets_for_event(
+        self, event_id: int, status: TicketStatus | None = None
+    ) -> list[Ticket]:
+        query = select(Ticket).where(Ticket.event_id == event_id)
+        if status is not None:
+            query = query.where(Ticket.status == status)
+        query = query.order_by(Ticket.seat_number)
+        result = await self.session.execute(query)
+        return list(result.scalars().all())
+
     async def get_seat_counts_by_status(self, event_id: int) -> dict[str, int]:
         result = await self.session.execute(
             select(Ticket.status, func.count(Ticket.id))
