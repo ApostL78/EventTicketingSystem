@@ -1,15 +1,18 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query
+from fastapi import status as http_status
 from fastapi.responses import JSONResponse
 
 from app.api.deps import get_event_service
 from app.core.exceptions import EventNotFoundError
+from app.models.ticket import TicketStatus
 from app.schemas.event_schema import (
     EventCreateRequest,
     EventDetailResponse,
     EventListResponse,
     EventResponse,
+    EventStatsResponse,
 )
 from app.schemas.ticket_schema import ErrorResponse
 from app.services.event_service import EventService
@@ -17,11 +20,20 @@ from app.services.event_service import EventService
 
 router = APIRouter()
 
+_EVENT_NOT_FOUND_BODY = {"detail": "Event not found", "error_code": "EVENT_NOT_FOUND"}
+
+
+def _event_not_found_response() -> JSONResponse:
+    return JSONResponse(
+        status_code=http_status.HTTP_404_NOT_FOUND,
+        content=_EVENT_NOT_FOUND_BODY,
+    )
+
 
 @router.post(
     "",
     response_model=EventResponse,
-    status_code=status.HTTP_201_CREATED,
+    status_code=http_status.HTTP_201_CREATED,
     summary="Create a new event with seat map",
     description="Creates a new event and generates AVAILABLE tickets "
     "for every seat in the layout.",
@@ -52,10 +64,27 @@ async def get_event(
     try:
         return await service.get_event(event_id)
     except EventNotFoundError:
-        return JSONResponse(
-            status_code=status.HTTP_404_NOT_FOUND,
-            content={"detail": "Event not found", "error_code": "EVENT_NOT_FOUND"},
-        )
+        return _event_not_found_response()
+
+
+@router.get(
+    "/{event_id}/stats",
+    response_model=EventStatsResponse,
+    summary="Get event seat statistics",
+    description="Returns seat counts by status and a list of seats with details.",
+    responses={
+        404: {"model": ErrorResponse, "description": "Event not found"},
+    },
+)
+async def get_event_stats(
+    event_id: int,
+    status: TicketStatus | None = Query(None, description="Filter seats by status"),
+    service: EventService = Depends(get_event_service),
+) -> Any:
+    try:
+        return await service.get_event_stats(event_id, status_filter=status)
+    except EventNotFoundError:
+        return _event_not_found_response()
 
 
 @router.get(
