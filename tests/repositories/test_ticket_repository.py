@@ -5,16 +5,17 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from sqlalchemy.exc import DBAPIError, OperationalError
 
+from app.models.event import Event
 from app.models.ticket import TicketStatus
 from app.repositories.ticket_repository import TicketRepository
 
 
 @pytest.mark.asyncio
-async def test_create_and_get_ticket(db_session):
+async def test_create_and_get_ticket(db_session, default_event):
     repo = TicketRepository(db_session)
 
     # Create
-    ticket = await repo.create(event_id=1, seat_number="A1")
+    ticket = await repo.create(event_id=default_event.id, seat_number="A1")
     assert ticket.id is not None
     assert ticket.seat_number == "A1"
     assert ticket.status == TicketStatus.AVAILABLE
@@ -27,9 +28,9 @@ async def test_create_and_get_ticket(db_session):
 
 
 @pytest.mark.asyncio
-async def test_lock_seat_success(db_session):
+async def test_lock_seat_success(db_session, default_event):
     repo = TicketRepository(db_session)
-    ticket = await repo.create(event_id=1, seat_number="B1")
+    ticket = await repo.create(event_id=default_event.id, seat_number="B1")
 
     lock_id = uuid.uuid4()
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
@@ -44,11 +45,16 @@ async def test_lock_seat_success(db_session):
 
 @pytest.mark.asyncio
 async def test_lock_seat_concurrency(session_factory):
-    # Setup: Create a ticket first using a separate session
+    # Setup: Create an event and ticket first using a separate session
     ticket_id = None
     async with session_factory() as session:
+        event = Event(
+            name="Test", date=datetime(2026, 1, 1, tzinfo=timezone.utc), venue="V"
+        )
+        session.add(event)
+        await session.flush()
         repo = TicketRepository(session)
-        ticket = await repo.create(event_id=2, seat_number="C1")
+        ticket = await repo.create(event_id=event.id, seat_number="C1")
         ticket_id = ticket.id
         await session.commit()
 
@@ -91,9 +97,9 @@ async def test_lock_seat_concurrency(session_factory):
 
 
 @pytest.mark.asyncio
-async def test_get_by_lock_id(db_session):
+async def test_get_by_lock_id(db_session, default_event):
     repo = TicketRepository(db_session)
-    ticket = await repo.create(event_id=1, seat_number="D1")
+    ticket = await repo.create(event_id=default_event.id, seat_number="D1")
 
     # Lock the ticket
     lock_id = uuid.uuid4()

@@ -8,11 +8,11 @@ from app.repositories.ticket_repository import TicketRepository
 
 
 @pytest.mark.asyncio
-async def test_prevent_overwrite_reservation(db_session):
+async def test_prevent_overwrite_reservation(db_session, default_event):
     repo = TicketRepository(db_session)
 
     # 1. Create a ticket
-    ticket = await repo.create(event_id=999, seat_number="X1")
+    ticket = await repo.create(event_id=default_event.id, seat_number="X1")
 
     # 2. Legitimate user reserves it
     lock_id_1 = uuid.uuid4()

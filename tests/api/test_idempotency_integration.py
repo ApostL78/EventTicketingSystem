@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 from uuid import uuid4
 
 import pytest
@@ -6,12 +7,13 @@ from httpx import AsyncClient
 
 from app.core.database import get_db
 from app.main import app
+from app.models.event import Event
 from app.models.ticket import Ticket, TicketStatus
 
 
 @pytest.mark.asyncio
 async def test_confirm_booking_idempotency_integration(
-    async_client: AsyncClient, db_session
+    async_client: AsyncClient, db_session, default_event
 ):
     # Override get_db to use test session
     app.dependency_overrides[get_db] = lambda: db_session
@@ -20,7 +22,10 @@ async def test_confirm_booking_idempotency_integration(
         # 1. Create a RESERVED ticket in DB
         lock_id = uuid4()
         ticket = Ticket(
-            event_id=1, seat_number="A1", status=TicketStatus.RESERVED, lock_id=lock_id
+            event_id=default_event.id,
+            seat_number="A1",
+            status=TicketStatus.RESERVED,
+            lock_id=lock_id,
         )
         db_session.add(ticket)
         await db_session.commit()
@@ -48,7 +53,7 @@ async def test_confirm_booking_idempotency_integration(
 
 @pytest.mark.asyncio
 async def test_cancel_reservation_idempotency_integration(
-    async_client: AsyncClient, db_session
+    async_client: AsyncClient, db_session, default_event
 ):
     app.dependency_overrides[get_db] = lambda: db_session
 
@@ -56,7 +61,10 @@ async def test_cancel_reservation_idempotency_integration(
         # 1. Create a RESERVED ticket
         lock_id = uuid4()
         ticket = Ticket(
-            event_id=1, seat_number="B2", status=TicketStatus.RESERVED, lock_id=lock_id
+            event_id=default_event.id,
+            seat_number="B2",
+            status=TicketStatus.RESERVED,
+            lock_id=lock_id,
         )
         db_session.add(ticket)
         await db_session.commit()
@@ -95,8 +103,13 @@ async def test_confirm_booking_concurrency(async_client: AsyncClient, session_fa
 
         # Seed
         async with session_factory() as session:
+            event = Event(
+                name="Test", date=datetime(2026, 1, 1, tzinfo=timezone.utc), venue="V"
+            )
+            session.add(event)
+            await session.flush()
             ticket = Ticket(
-                event_id=1,
+                event_id=event.id,
                 seat_number="C1",
                 status=TicketStatus.RESERVED,
                 lock_id=lock_id,
@@ -142,8 +155,13 @@ async def test_cancel_reservation_concurrency(async_client: AsyncClient, session
 
         # Seed
         async with session_factory() as session:
+            event = Event(
+                name="Test", date=datetime(2026, 1, 1, tzinfo=timezone.utc), venue="V"
+            )
+            session.add(event)
+            await session.flush()
             ticket = Ticket(
-                event_id=1,
+                event_id=event.id,
                 seat_number="D1",
                 status=TicketStatus.RESERVED,
                 lock_id=lock_id,

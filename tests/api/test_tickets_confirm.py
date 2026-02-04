@@ -18,11 +18,13 @@ def override_db(db_session):
 
 
 @pytest.mark.asyncio
-async def test_confirm_endpoint_success(async_client, db_session, override_db):
+async def test_confirm_endpoint_success(
+    async_client, db_session, override_db, default_event
+):
     # Setup
     lock_id = uuid4()
     ticket = Ticket(
-        event_id=1,
+        event_id=default_event.id,
         seat_number="A1",
         status=TicketStatus.RESERVED,
         lock_id=lock_id,

@@ -10,7 +10,7 @@ from app.models.ticket import Ticket, TicketStatus
 
 @pytest.mark.asyncio
 async def test_cancel_reservation_endpoint_integration(
-    async_client: AsyncClient, db_session
+    async_client: AsyncClient, db_session, default_event
 ):
     # Override dependency to use the test database session
     app.dependency_overrides[get_db] = lambda: db_session
@@ -19,7 +19,10 @@ async def test_cancel_reservation_endpoint_integration(
         # 1. Seed the database with a RESERVED ticket
         lock_id = uuid4()
         ticket = Ticket(
-            event_id=1, seat_number="A1", status=TicketStatus.RESERVED, lock_id=lock_id
+            event_id=default_event.id,
+            seat_number="A1",
+            status=TicketStatus.RESERVED,
+            lock_id=lock_id,
         )
         db_session.add(ticket)
         await db_session.commit()

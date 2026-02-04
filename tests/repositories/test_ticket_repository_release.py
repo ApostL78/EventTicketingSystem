@@ -8,9 +8,9 @@ from app.repositories.ticket_repository import TicketRepository
 
 
 @pytest.mark.asyncio
-async def test_release_seat(db_session):
+async def test_release_seat(db_session, default_event):
     repo = TicketRepository(db_session)
-    ticket = await repo.create(event_id=1, seat_number="A1")
+    ticket = await repo.create(event_id=default_event.id, seat_number="A1")
 
     lock_id = uuid.uuid4()
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
@@ -31,9 +31,9 @@ async def test_release_seat(db_session):
 
 
 @pytest.mark.asyncio
-async def test_release_seat_wrong_lock(db_session):
+async def test_release_seat_wrong_lock(db_session, default_event):
     repo = TicketRepository(db_session)
-    ticket = await repo.create(event_id=1, seat_number="A2")
+    ticket = await repo.create(event_id=default_event.id, seat_number="A2")
 
     lock_id = uuid.uuid4()
     expires_at = datetime.now(timezone.utc) + timedelta(minutes=15)
