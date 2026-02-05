@@ -50,10 +50,9 @@ class TicketRepository:
     async def lock_seat(
         self, ticket_id: int, lock_id: UUID, expires_at: datetime, idempotency_key: str
     ) -> Ticket | None:
-        """
-        Locks a seat for booking.
-        Uses SELECT ... FOR UPDATE NOWAIT to ensure exclusive access.
-        Only locks if status is AVAILABLE or if idempotency_key matches.
+        """Lock a seat using FOR UPDATE NOWAIT.
+
+        Returns existing ticket if idempotency_key matches.
         """
         existing_query = select(Ticket).where(
             Ticket.id == ticket_id, Ticket.idempotency_key == idempotency_key
@@ -72,18 +71,27 @@ class TicketRepository:
             ticket.lock_expires_at = expires_at
             ticket.idempotency_key = idempotency_key
             ticket.status = TicketStatus.RESERVED
-            self.session.add(ticket)
             await self.session.flush()
             await self.session.refresh(ticket)
             return ticket
 
         return None
 
+    async def force_release_by_lock_id(self, lock_id: UUID) -> Ticket | None:
+        query = (
+            select(Ticket).where(Ticket.lock_id == lock_id).with_for_update(nowait=True)
+        )
+        result = await self.session.execute(query)
+        ticket = result.scalar_one_or_none()
+
+        if ticket is None or ticket.status != TicketStatus.RESERVED:
+            return None
+
+        self._clear_lock_fields(ticket)
+        await self.session.flush()
+        return ticket
+
     async def release_seat(self, ticket_id: int, lock_id: UUID) -> Ticket | None:
-        """
-        Releases a reserved seat if the lock_id matches.
-        Sets status to AVAILABLE and clears lock fields.
-        """
         query = select(Ticket).where(Ticket.id == ticket_id).with_for_update(nowait=True)
         result = await self.session.execute(query)
         ticket = result.scalar_one_or_none()
@@ -93,13 +101,16 @@ class TicketRepository:
             and ticket.status == TicketStatus.RESERVED
             and ticket.lock_id == lock_id
         ):
-            ticket.status = TicketStatus.AVAILABLE
-            ticket.lock_id = None
-            ticket.lock_expires_at = None
-            ticket.idempotency_key = None
-            self.session.add(ticket)
+            self._clear_lock_fields(ticket)
             await self.session.flush()
             await self.session.refresh(ticket)
             return ticket
 
         return None
+
+    @staticmethod
+    def _clear_lock_fields(ticket: Ticket) -> None:
+        ticket.status = TicketStatus.AVAILABLE
+        ticket.lock_id = None
+        ticket.lock_expires_at = None
+        ticket.idempotency_key = None

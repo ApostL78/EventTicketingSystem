@@ -1,18 +1,25 @@
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from enum import Enum
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import DBAPIError
 
 from app.core.config import settings
+from app.core.exceptions import LockNotFoundError, SeatLockConflictError
 from app.core.messaging import (
     EXCHANGE_TICKET_EVENTS,
     ROUTING_KEY_EXPIRED,
     publish_delayed_message,
 )
 from app.models.ticket import Ticket, TicketStatus
-from app.schemas.ticket_schema import BookingResponse, TicketResponse
+from app.repositories.ticket_repository import TicketRepository
+from app.schemas.ticket_schema import (
+    AdminLockReleaseResponse,
+    BookingResponse,
+    TicketResponse,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -23,20 +30,55 @@ class ReleaseResult(str, Enum):
     NOT_FOUND = "NOT_FOUND"
     NOT_RESERVED = "NOT_RESERVED"
     LOCK_MISMATCH = "LOCK_MISMATCH"
-    ALREADY_PROCESSED = "ALREADY_PROCESSED"  # Generic fallback
+    ALREADY_PROCESSED = "ALREADY_PROCESSED"
 
 
 class TicketService:
-    def __init__(self, ticket_repository):
+    def __init__(self, ticket_repository: TicketRepository):
         self.ticket_repository = ticket_repository
+
+    async def admin_force_release(self, lock_id: str) -> AdminLockReleaseResponse:
+        try:
+            lock_uuid = UUID(lock_id)
+        except (ValueError, AttributeError) as e:
+            logger.warning("admin_force_release: invalid lock_id format: %s", lock_id)
+            raise ValueError(f"Invalid lock_id format: {lock_id}") from e
+
+        try:
+            ticket = await self.ticket_repository.force_release_by_lock_id(lock_uuid)
+        except DBAPIError as e:
+            logger.warning("admin_force_release: lock contention for lock_id=%s", lock_id)
+            raise SeatLockConflictError(lock_id) from e
+
+        if ticket is None:
+            logger.warning("admin_force_release: lock not found lock_id=%s", lock_id)
+            raise LockNotFoundError(lock_id)
+
+        await self.ticket_repository.session.commit()
+
+        logger.info(
+            "admin_force_release: released lock_id=%s ticket_id=%d seat=%s event_id=%d",
+            lock_id,
+            ticket.id,
+            ticket.seat_number,
+            ticket.event_id,
+        )
+
+        return AdminLockReleaseResponse(
+            ticket_id=ticket.id,
+            seat_number=ticket.seat_number,
+            event_id=ticket.event_id,
+            previous_status="RESERVED",
+            current_status=ticket.status.value,
+        )
 
     async def cancel_reservation(self, lock_id: str) -> TicketResponse:
         try:
             lock_uuid = UUID(lock_id)
-        except ValueError:
+        except ValueError as e:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid lock_id format"
-            )
+            ) from e
 
         ticket = await self.ticket_repository.get_by_lock_id(lock_uuid, with_lock=True)
 
@@ -72,10 +114,10 @@ class TicketService:
 
         try:
             lock_uuid = UUID(lock_id)
-        except ValueError:
+        except ValueError as e:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid lock_id format"
-            )
+            ) from e
 
         ticket = await self.ticket_repository.get_by_lock_id(lock_uuid, with_lock=True)
 
@@ -101,9 +143,8 @@ class TicketService:
         return BookingResponse.model_validate(ticket)
 
     async def reserve_seat(self, ticket_id: int, idempotency_key: str) -> Ticket:
-        # Generate a unique lock ID
         lock_id = uuid4()
-        expires_at = datetime.now(timezone.utc) + timedelta(
+        expires_at = datetime.now(UTC) + timedelta(
             minutes=settings.RESERVATION_EXPIRY_MINUTES
         )
 
@@ -125,7 +166,6 @@ class TicketService:
         if str(ticket.lock_id) != str(lock_id):
             return ticket
 
-        # Publish delayed message
         try:
             msg_body = {"ticket_id": ticket.id, "lock_id": str(lock_id)}
             delay_ms = settings.RESERVATION_EXPIRY_MINUTES * 60 * 1000
@@ -136,38 +176,31 @@ class TicketService:
                 delay_ms=delay_ms,
             )
         except Exception as e:
-            logger.error(f"Failed to publish reservation expiration message: {e}")
+            logger.error("Failed to publish reservation expiration message: %s", e)
 
         return ticket
 
     async def release_seat_if_reserved(
         self, ticket_id: int, lock_id: str
     ) -> ReleaseResult:
-        """
-        Releases a seat if it is reserved with the given lock_id.
-        Returns a ReleaseResult enum indicating the outcome.
-        """
         try:
             lock_uuid = UUID(lock_id)
         except ValueError:
-            logger.warning(f"Invalid lock_id format: {lock_id}")
+            logger.warning("Invalid lock_id format: %s", lock_id)
             return ReleaseResult.NOT_FOUND
 
-        # Try to release atomically
         released_ticket = await self.ticket_repository.release_seat(ticket_id, lock_uuid)
         if released_ticket:
             return ReleaseResult.RELEASED
 
-        # If not released, investigate why (for logging/debugging purposes)
-        # Note: In high concurrency, state might change again, but this is for
-        # informative logging.
+        # Investigate why release failed (for diagnostic logging)
         ticket = await self.ticket_repository.get_by_id(ticket_id)
 
         if not ticket:
             return ReleaseResult.NOT_FOUND
 
         if ticket.status != TicketStatus.RESERVED:
-            return ReleaseResult.NOT_RESERVED  # e.g. SOLD or AVAILABLE
+            return ReleaseResult.NOT_RESERVED
 
         if ticket.lock_id != lock_uuid:
             return ReleaseResult.LOCK_MISMATCH
