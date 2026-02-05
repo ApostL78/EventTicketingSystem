@@ -1,7 +1,7 @@
 from datetime import datetime
-from typing import Optional
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class TicketReserveRequest(BaseModel):
@@ -28,7 +28,7 @@ class TicketResponse(BaseModel):
         description="Current status of the reservation (e.g., RESERVED, SOLD)",
         examples=["RESERVED"],
     )
-    lock_expires_at: Optional[datetime] = Field(
+    lock_expires_at: datetime | None = Field(
         None,
         description="Timestamp when the reservation lock expires",
         examples=["2026-01-18T12:30:00Z"],
@@ -48,6 +48,31 @@ class BookingResponse(BaseModel):
     seat_number: str = Field(..., description="Seat number")
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class AdminLockReleaseRequest(BaseModel):
+    lock_id: str = Field(
+        ...,
+        description="UUID of the lock to force-release",
+        examples=["550e8400-e29b-41d4-a716-446655440000"],
+    )
+
+    @field_validator("lock_id")
+    @classmethod
+    def validate_lock_id_uuid(cls, v: str) -> str:
+        try:
+            UUID(v)
+        except (ValueError, AttributeError) as e:
+            raise ValueError("lock_id must be a valid UUID") from e
+        return v
+
+
+class AdminLockReleaseResponse(BaseModel):
+    ticket_id: int
+    seat_number: str
+    event_id: int
+    previous_status: str = "RESERVED"
+    current_status: str = "AVAILABLE"
 
 
 class ErrorResponse(BaseModel):
