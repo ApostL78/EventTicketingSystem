@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     SECRET_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+
+    # ADMIN
+    ADMIN_USERNAME: str = "admin"
+    ADMIN_PASSWORD: str
+
     DEBUG: bool = False
 
     model_config = SettingsConfigDict(
