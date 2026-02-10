@@ -16,3 +16,18 @@ class SeatLockConflictError(Exception):
         super().__init__(
             f"Lock {lock_id} is currently being processed by another request"
         )
+
+
+class InvalidTokenError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Invalid token")
+
+
+class TokenExpiredError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Token expired")
+
+
+class InvalidCredentialsError(Exception):
+    def __init__(self) -> None:
+        super().__init__("Invalid credentials")
