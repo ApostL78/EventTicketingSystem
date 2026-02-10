@@ -14,6 +14,7 @@ from app.core.database import Base
 from app.main import app
 
 # Import models to register them with Base
+from app.models.admin_user import AdminUser  # noqa
 from app.models.event import Event  # noqa
 from app.models.ticket import Ticket  # noqa
 
