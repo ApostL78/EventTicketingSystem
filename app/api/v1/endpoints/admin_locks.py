@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from fastapi import status as http_status
 from fastapi.responses import JSONResponse
 
-from app.api.deps import get_ticket_service
+from app.api.deps import get_current_admin, get_ticket_service
 from app.core.exceptions import LockNotFoundError, SeatLockConflictError
 from app.schemas.ticket_schema import (
     AdminLockReleaseRequest,
@@ -46,6 +46,7 @@ _LOCK_CONFLICT_BODY = {
 async def force_release_lock(
     request: AdminLockReleaseRequest,
     service: TicketService = Depends(get_ticket_service),
+    current_admin: dict = Depends(get_current_admin),
 ) -> Any:
     try:
         return await service.admin_force_release(request.lock_id)

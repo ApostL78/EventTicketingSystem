@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi import status as http_status
 from fastapi.responses import JSONResponse
 
-from app.api.deps import get_event_service
+from app.api.deps import get_current_admin, get_event_service
 from app.core.exceptions import EventNotFoundError
 from app.models.ticket import TicketStatus
 from app.schemas.event_schema import (
@@ -44,6 +44,7 @@ def _event_not_found_response() -> JSONResponse:
 async def create_event(
     request: EventCreateRequest,
     service: EventService = Depends(get_event_service),
+    current_admin: dict = Depends(get_current_admin),
 ) -> Any:
     return await service.create_event(request)
 
@@ -60,6 +61,7 @@ async def create_event(
 async def get_event(
     event_id: int,
     service: EventService = Depends(get_event_service),
+    current_admin: dict = Depends(get_current_admin),
 ) -> Any:
     try:
         return await service.get_event(event_id)
@@ -80,6 +82,7 @@ async def get_event_stats(
     event_id: int,
     status: TicketStatus | None = Query(None, description="Filter seats by status"),
     service: EventService = Depends(get_event_service),
+    current_admin: dict = Depends(get_current_admin),
 ) -> Any:
     try:
         return await service.get_event_stats(event_id, status_filter=status)
@@ -97,5 +100,6 @@ async def list_events(
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(20, ge=1, le=100, description="Max records to return"),
     service: EventService = Depends(get_event_service),
+    current_admin: dict = Depends(get_current_admin),
 ) -> Any:
     return await service.list_events(skip=skip, limit=limit)
