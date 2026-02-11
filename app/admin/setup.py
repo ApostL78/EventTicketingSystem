@@ -1,0 +1,13 @@
+from fastapi import FastAPI
+from sqladmin import Admin
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from app.admin.auth import AdminAuth
+from app.core.config import settings
+
+
+def create_admin(app: FastAPI, engine: AsyncEngine) -> Admin:
+    """Create and mount the SQLAdmin panel on the FastAPI application."""
+    auth_backend = AdminAuth(secret_key=settings.SECRET_KEY)
+    admin = Admin(app=app, engine=engine, authentication_backend=auth_backend)
+    return admin
