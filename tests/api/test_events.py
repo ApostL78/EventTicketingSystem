@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock
 import pytest
 from httpx import AsyncClient
 
-from app.api.deps import get_event_service
+from app.api.deps import get_current_admin, get_event_service
 from app.core.exceptions import EventNotFoundError
 from app.main import app
 from app.models.ticket import TicketStatus
@@ -16,6 +16,10 @@ from app.schemas.event_schema import (
     SeatDetail,
     SeatStatusCount,
 )
+
+
+def _override_admin_auth():
+    return {"sub": "admin", "scope": "admin"}
 
 
 def _mock_event_response(**kwargs) -> EventResponse:
@@ -37,6 +41,7 @@ async def test_create_event_success(async_client: AsyncClient):
     mock_service.create_event.return_value = _mock_event_response()
 
     app.dependency_overrides[get_event_service] = lambda: mock_service
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.post(
@@ -61,47 +66,62 @@ async def test_create_event_success(async_client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_create_event_empty_seats(async_client: AsyncClient):
-    response = await async_client.post(
-        "/api/v1/admin/events",
-        json={
-            "name": "Concert",
-            "date": "2026-06-15T20:00:00Z",
-            "venue": "Arena",
-            "seats": [],
-        },
-    )
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
-    assert response.status_code == 422
+    try:
+        response = await async_client.post(
+            "/api/v1/admin/events",
+            json={
+                "name": "Concert",
+                "date": "2026-06-15T20:00:00Z",
+                "venue": "Arena",
+                "seats": [],
+            },
+        )
+
+        assert response.status_code == 422
+    finally:
+        app.dependency_overrides = {}
 
 
 @pytest.mark.asyncio
 async def test_create_event_duplicate_seats(async_client: AsyncClient):
-    response = await async_client.post(
-        "/api/v1/admin/events",
-        json={
-            "name": "Concert",
-            "date": "2026-06-15T20:00:00Z",
-            "venue": "Arena",
-            "seats": ["A1", "A1", "A2"],
-        },
-    )
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
-    assert response.status_code == 422
+    try:
+        response = await async_client.post(
+            "/api/v1/admin/events",
+            json={
+                "name": "Concert",
+                "date": "2026-06-15T20:00:00Z",
+                "venue": "Arena",
+                "seats": ["A1", "A1", "A2"],
+            },
+        )
+
+        assert response.status_code == 422
+    finally:
+        app.dependency_overrides = {}
 
 
 @pytest.mark.asyncio
 async def test_create_event_empty_seat_name(async_client: AsyncClient):
-    response = await async_client.post(
-        "/api/v1/admin/events",
-        json={
-            "name": "Concert",
-            "date": "2026-06-15T20:00:00Z",
-            "venue": "Arena",
-            "seats": ["A1", "", "A2"],
-        },
-    )
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
-    assert response.status_code == 422
+    try:
+        response = await async_client.post(
+            "/api/v1/admin/events",
+            json={
+                "name": "Concert",
+                "date": "2026-06-15T20:00:00Z",
+                "venue": "Arena",
+                "seats": ["A1", "", "A2"],
+            },
+        )
+
+        assert response.status_code == 422
+    finally:
+        app.dependency_overrides = {}
 
 
 @pytest.mark.asyncio
@@ -118,6 +138,7 @@ async def test_get_event_success(async_client: AsyncClient):
     )
 
     app.dependency_overrides[get_event_service] = lambda: mock_service
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events/1")
@@ -138,6 +159,7 @@ async def test_get_event_not_found(async_client: AsyncClient):
     mock_service.get_event.side_effect = EventNotFoundError(999)
 
     app.dependency_overrides[get_event_service] = lambda: mock_service
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events/999")
@@ -162,6 +184,7 @@ async def test_list_events_success(async_client: AsyncClient):
     )
 
     app.dependency_overrides[get_event_service] = lambda: mock_service
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events")
@@ -185,6 +208,7 @@ async def test_list_events_pagination(async_client: AsyncClient):
     )
 
     app.dependency_overrides[get_event_service] = lambda: mock_service
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events?skip=2&limit=1")
@@ -216,6 +240,7 @@ async def test_get_event_stats_success(async_client: AsyncClient):
     )
 
     app.dependency_overrides[get_event_service] = lambda: mock_service
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events/1/stats")
@@ -239,6 +264,7 @@ async def test_get_event_stats_not_found(async_client: AsyncClient):
     mock_service.get_event_stats.side_effect = EventNotFoundError(999)
 
     app.dependency_overrides[get_event_service] = lambda: mock_service
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events/999/stats")
@@ -263,6 +289,7 @@ async def test_get_event_stats_with_status_filter(async_client: AsyncClient):
     )
 
     app.dependency_overrides[get_event_service] = lambda: mock_service
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events/1/stats?status=RESERVED")
@@ -280,5 +307,10 @@ async def test_get_event_stats_with_status_filter(async_client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_get_event_stats_invalid_status(async_client: AsyncClient):
-    response = await async_client.get("/api/v1/admin/events/1/stats?status=INVALID")
-    assert response.status_code == 422
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
+
+    try:
+        response = await async_client.get("/api/v1/admin/events/1/stats?status=INVALID")
+        assert response.status_code == 422
+    finally:
+        app.dependency_overrides = {}

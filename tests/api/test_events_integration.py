@@ -5,10 +5,15 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select, update
 
+from app.api.deps import get_current_admin
 from app.core.database import get_db
 from app.main import app
 from app.models.event import Event
 from app.models.ticket import Ticket, TicketStatus
+
+
+def _override_admin_auth():
+    return {"sub": "admin", "scope": "admin"}
 
 
 def _override_db(db_session):
@@ -21,6 +26,7 @@ def _override_db(db_session):
 @pytest.mark.asyncio
 async def test_create_event_integration(async_client: AsyncClient, db_session):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.post(
@@ -57,6 +63,7 @@ async def test_create_event_empty_seats_integration(
     async_client: AsyncClient, db_session
 ):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.post(
@@ -78,6 +85,7 @@ async def test_create_event_duplicate_seats_integration(
     async_client: AsyncClient, db_session
 ):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.post(
@@ -97,6 +105,7 @@ async def test_create_event_duplicate_seats_integration(
 @pytest.mark.asyncio
 async def test_get_event_integration(async_client: AsyncClient, db_session):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         # Create event via API
@@ -129,6 +138,7 @@ async def test_get_event_integration(async_client: AsyncClient, db_session):
 @pytest.mark.asyncio
 async def test_get_event_not_found_integration(async_client: AsyncClient, db_session):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events/99999")
@@ -142,6 +152,7 @@ async def test_get_event_not_found_integration(async_client: AsyncClient, db_ses
 @pytest.mark.asyncio
 async def test_list_events_integration(async_client: AsyncClient, db_session):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         # Create two events
@@ -176,6 +187,7 @@ async def test_list_events_integration(async_client: AsyncClient, db_session):
 @pytest.mark.asyncio
 async def test_list_events_pagination_integration(async_client: AsyncClient, db_session):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         for i in range(5):
@@ -203,6 +215,7 @@ async def test_list_events_pagination_integration(async_client: AsyncClient, db_
 @pytest.mark.asyncio
 async def test_get_event_stats_integration(async_client: AsyncClient, db_session):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         # Create event with seats
@@ -274,6 +287,7 @@ async def test_get_event_stats_status_filter_integration(
     async_client: AsyncClient, db_session
 ):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         create_resp = await async_client.post(
@@ -318,6 +332,7 @@ async def test_get_event_stats_not_found_integration(
     async_client: AsyncClient, db_session
 ):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events/99999/stats")
@@ -333,6 +348,7 @@ async def test_get_event_stats_empty_event_integration(
     async_client: AsyncClient, db_session
 ):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         event = Event(
@@ -362,6 +378,7 @@ async def test_get_event_stats_invalid_status_integration(
     async_client: AsyncClient, db_session
 ):
     app.dependency_overrides[get_db] = _override_db(db_session)
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.get("/api/v1/admin/events/1/stats?status=INVALID")

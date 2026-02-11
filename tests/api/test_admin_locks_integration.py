@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.api.deps import get_current_admin
 from app.core.database import get_db
 from app.main import app
 from app.models.event import Event
@@ -14,11 +15,16 @@ from app.models.ticket import Ticket, TicketStatus
 from app.repositories.ticket_repository import TicketRepository
 
 
+def _override_admin_auth():
+    return {"sub": "admin", "scope": "admin"}
+
+
 @pytest.mark.asyncio
 async def test_force_release_reserved_ticket_integration(
     async_client: AsyncClient, db_session: AsyncSession, default_event: Event
 ):
     app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         lock_id = uuid4()
@@ -62,6 +68,7 @@ async def test_force_release_already_released_ticket(
     async_client: AsyncClient, db_session: AsyncSession, default_event: Event
 ):
     app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         ticket = Ticket(
@@ -90,6 +97,7 @@ async def test_force_release_sold_ticket(
     async_client: AsyncClient, db_session: AsyncSession, default_event: Event
 ):
     app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         lock_id = uuid4()
@@ -120,6 +128,7 @@ async def test_force_release_nonexistent_lock_id(
     async_client: AsyncClient, db_session: AsyncSession
 ):
     app.dependency_overrides[get_db] = lambda: db_session
+    app.dependency_overrides[get_current_admin] = _override_admin_auth
 
     try:
         response = await async_client.post(
