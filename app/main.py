@@ -4,11 +4,13 @@ from fastapi import FastAPI, Request
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
+from starlette.middleware.sessions import SessionMiddleware
 
+from app.admin.setup import create_admin
 from app.api.deps import AuthFailure
 from app.api.v1.api import api_router
 from app.core.config import settings
-from app.core.database import AsyncSessionLocal
+from app.core.database import AsyncSessionLocal, engine
 from app.core.security import hash_password
 from app.models.admin_user import AdminUser
 
@@ -80,6 +82,10 @@ def custom_openapi():
 
 
 app.openapi = custom_openapi
+
+app.add_middleware(SessionMiddleware, secret_key=settings.SECRET_KEY)
+
+admin = create_admin(app, engine)
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
 
