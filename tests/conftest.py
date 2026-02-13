@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import settings
 from app.core.database import Base
+from app.core.database import engine as app_engine
 from app.main import app
 
 # Import models to register them with Base
@@ -77,6 +78,29 @@ async def session_factory():
         await conn.run_sync(Base.metadata.drop_all)
 
     await engine.dispose()
+
+
+@pytest_asyncio.fixture(scope="function")
+async def app_tables():
+    """Create tables and dispose the app engine pool.
+
+    For integration tests that hit the ASGI app and need the
+    app's own engine (AsyncSessionLocal) to connect to real tables.
+    """
+    await app_engine.dispose()
+
+    test_engine = create_async_engine(
+        str(settings.SQLALCHEMY_DATABASE_URI),
+        echo=False,
+        future=True,
+    )
+    async with test_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    yield test_engine
+    async with test_engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+    await test_engine.dispose()
+    await app_engine.dispose()
 
 
 @pytest_asyncio.fixture
