@@ -1,0 +1,85 @@
+{% extends "sqladmin/layout.html" %}
+
+{% block content_header %}
+<div class="row align-items-center">
+  <div class="col">
+    <h2 class="page-title">Dashboard</h2>
+    <div class="page-pretitle">System Overview</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="col-sm-6 col-lg-3">
+  <div class="card">
+    <div class="card-body">
+      <div class="subheader">Total Events</div>
+      <div class="h1 mb-0" data-testid="total-events">{{ total_events }}</div>
+    </div>
+  </div>
+</div>
+<div class="col-sm-6 col-lg-3">
+  <div class="card">
+    <div class="card-body">
+      <div class="subheader">Total Tickets</div>
+      <div class="h1 mb-0" data-testid="total-tickets">{{ total_tickets }}</div>
+    </div>
+  </div>
+</div>
+<div class="col-sm-6 col-lg-3">
+  <div class="card">
+    <div class="card-body">
+      <div class="subheader">Available</div>
+      <div class="h1 mb-0" data-testid="status-available">{{ by_status.AVAILABLE }}</div>
+    </div>
+  </div>
+</div>
+<div class="col-sm-6 col-lg-3">
+  <div class="card">
+    <div class="card-body">
+      <div class="subheader">Reserved</div>
+      <div class="h1 mb-0" data-testid="status-reserved">{{ by_status.RESERVED }}</div>
+    </div>
+  </div>
+</div>
+<div class="col-sm-6 col-lg-3">
+  <div class="card">
+    <div class="card-body">
+      <div class="subheader">Sold</div>
+      <div class="h1 mb-0" data-testid="status-sold">{{ by_status.SOLD }}</div>
+    </div>
+  </div>
+</div>
+
+{% if recent_events %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Recent Events</h3>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-vcenter card-table" data-testid="recent-events">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Date</th>
+            <th>Venue</th>
+            <th>Tickets</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in recent_events %}
+          <tr>
+            <td>{{ item.event.name }}</td>
+            <td>{{ item.event.date.strftime('%Y-%m-%d %H:%M') }}</td>
+            <td>{{ item.event.venue }}</td>
+            <td>{{ item.ticket_count }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
