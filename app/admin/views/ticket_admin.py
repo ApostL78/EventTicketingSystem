@@ -1,6 +1,7 @@
 from sqladmin import ModelView
+from sqladmin.filters import StaticValuesFilter
 
-from app.models.ticket import Ticket
+from app.models.ticket import Ticket, TicketStatus
 
 
 class TicketAdmin(ModelView, model=Ticket):
@@ -14,7 +15,13 @@ class TicketAdmin(ModelView, model=Ticket):
     ]
     column_searchable_list = [Ticket.seat_number, Ticket.lock_id]
     column_sortable_list = [Ticket.id, Ticket.status, Ticket.created_at, Ticket.event_id]
-    column_filters = [Ticket.status, Ticket.event_id]
+    column_filters = [
+        StaticValuesFilter(
+            column=Ticket.status,
+            values=[(s.value, s.value) for s in TicketStatus],
+            title="Status",
+        ),
+    ]
 
     can_create = False
     can_edit = True

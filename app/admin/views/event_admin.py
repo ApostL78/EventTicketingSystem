@@ -7,7 +7,7 @@ class EventAdmin(ModelView, model=Event):
     column_list = [Event.id, Event.name, Event.date, Event.venue, Event.created_at]
     column_searchable_list = [Event.name, Event.venue]
     column_sortable_list = [Event.id, Event.name, Event.date, Event.created_at]
-    column_filters = [Event.date]
+    column_filters = []
 
     can_create = True
     can_edit = True

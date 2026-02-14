@@ -28,6 +28,11 @@ class TicketResponse(BaseModel):
         description="Current status of the reservation (e.g., RESERVED, SOLD)",
         examples=["RESERVED"],
     )
+    lock_id: UUID | None = Field(
+        None,
+        description="Lock ID needed to confirm or cancel the reservation",
+        examples=["550e8400-e29b-41d4-a716-446655440000"],
+    )
     lock_expires_at: datetime | None = Field(
         None,
         description="Timestamp when the reservation lock expires",
